@@ -41,14 +41,18 @@ class Document_Ingestion:
             
             self.extracted_text = Document(page_content=self.extracted_text.get("extracted_text"),
                                            metadata={
-                                                    "chunk_content":self.extracted_text.get("extracted_text"),
+                                     
                                                   "document_id":str(uuid4()),
                                                   "document_hash":generate_hash(self.extracted_text.get("extracted_text")),
                                                   
                                                   "file_name":self.extracted_text.get("file_name"),
                                                   "source":self.extracted_text.get("source"),
                                                   "last_extracted_time":self.extracted_text.get("last_extracted_time")
-                                           })
+                                          })
+            
+            if self.vector_store.document_exists(self.extracted_text.metadata.get("document_hash")):
+                logger.info(f"The document already exists so skipping ingestion")
+                return 
             #  Start chunking
             chunks=self.chunk.chunker(self.extracted_text) # type of chunk is list[Documents]
             

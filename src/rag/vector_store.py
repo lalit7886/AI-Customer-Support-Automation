@@ -49,7 +49,8 @@ class pinecone_service:
                 vectors=[{
                     "id":chunk.metadata.get("chunk_id"),
                     "values":emb_,
-                    "metadata":chunk.metadata
+                    "metadata":{**chunk.metadata,
+                    "text":chunk.page_content}
                 }],
                 namespace=settings.pinecone_namespace
             )
@@ -69,6 +70,11 @@ class pinecone_service:
                                         namespace=settings.pinecone_namespace,
                                         filter=filter)
             documents = []
+            for attr_name in dir(response):
+                if not attr_name.startswith("__"):
+                    attr_value = getattr(response, attr_name)
+                    print(f"{attr_name}: {attr_value}")
+                
             for matches in response.matches:
                 logger.info("Getting matches")
                 metadata=dict(matches.metadata or {})
@@ -90,19 +96,43 @@ class pinecone_service:
         
         except Exception as e:
             raise MyException(e) from e
-            
-if __name__ == "__main__":
-    from src.rag.embeddings import embeddings
-    emb=embeddings()
-    
-    # # ps=pinecone_service()
-    text="What is the price of accurate entry?"
+        
+    def document_exists(self, document_hash: str) -> bool:
 
-    result = emb.generate_query_embeddings(text)
+        try:
+            logger.info("checking wether the document alredy exists or not.")
+            if self.index is None:
+                self.ensure_index()
+
+            response = self.index.query(
+                vector=[0.0] * 1024,
+                top_k=1,
+                include_metadata=True,
+                namespace=settings.pinecone_namespace,
+                filter={
+                    "document_hash": {"$eq": document_hash}
+                }
+            )
+
+            return len(response.matches) > 0
+
+        except Exception as e:
+            raise MyException(e) from e
+            
+# if __name__ == "__main__":
+#     from src.rag.embeddings import embeddings
+#     emb=embeddings()
+#     pc_=pinecone_service()
+    
+#     # # ps=pinecone_service()
+#     text="What is the starting price of accurate entry?"
+
+#     emb__ = emb.generate_query_embeddings(text)
+#     result = pc_.similarity_search(emb__)
   
 
-    print("Result type:", type(result))
-    print("Result shape:", getattr(result, "shape", None))
-    print("Result length:", len(result))
+#     print("Result type:", type(result))
+#     print("Result shape:", getattr(result, "shape", None))
+#     print("Result length:", len(result))
 
  
